@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sivakumar — Portfolio</title>
+
+  <!-- Fonts: Inter 900 for the name, Montserrat 900 as fallback, JetBrains Mono for the counter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@900&family=Montserrat:wght@900&family=JetBrains+Mono:wght@400&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* ------------------------------------------------------------------ */
+    /* Base                                                                */
+    /* ------------------------------------------------------------------ */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #05060a;
+      --fs: 160px; /* letter size, set from JS so any name fits the screen */
+      --name-font: 'Inter', 'Montserrat', system-ui, sans-serif;
+    }
+
+    html,
+    body {
+      height: 100%;
+      background: var(--bg);
+      color: #fff;
+      font-family: system-ui, sans-serif;
+    }
+
+    /* Lock scrolling while the preloader is on screen */
+    html.is-loading,
+    html.is-loading body {
+      overflow: hidden;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Preloader shell                                                     */
+    /* ------------------------------------------------------------------ */
+    #preloader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: grid;
+      place-items: center;
+      pointer-events: none; /* never blocks the page underneath */
+    }
+
+    /* Background layer: near-black with a soft blue-white glow. Faded separately on exit. */
+    #preloader .bg {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 45% 38% at 50% 50%, rgba(170, 200, 255, 0.10), transparent 70%),
+        radial-gradient(ellipse 22% 18% at 50% 50%, rgba(255, 255, 255, 0.06), transparent 70%),
+        var(--bg);
+    }
+
+    /* Stage holds the dot, the bar and the name; it gives the 3D perspective */
+    .stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      perspective: 900px;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* The name                                                            */
+    /* ------------------------------------------------------------------ */
+    .name-wrap {
+      position: relative;
+      transform-style: preserve-3d;
+    }
+
+    .name {
+      font-family: var(--name-font);
+      font-weight: 900;
+      font-size: var(--fs);
+      line-height: 1;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      text-transform: uppercase;
+      /* Soft white glow around every letter (pulsed from JS) */
+      filter: drop-shadow(0 0 14px rgba(190, 215, 255, 0.35));
+    }
+
+    /* Each letter is its own span so it can animate on its own */
+    .letter {
+      position: relative;
+      display: inline-block;
+      will-change: transform, filter, opacity;
+    }
+
+    /* Extruded depth: a dark copy of the glyph stacked behind the face */
+    .letter::before {
+      content: attr(data-char);
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      color: #10141c;
+      text-shadow:
+        1px 1px 0 #1a202c,
+        2px 2px 0 #161b26,
+        3px 3px 0 #131720,
+        4px 4px 0 #10131b,
+        5px 6px 0 #0d1017,
+        0 18px 28px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Metallic face: white to light grey */
+    .letter .face {
+      position: relative;
+      z-index: 1;
+      background: linear-gradient(180deg, #ffffff 0%, #f1f4f8 38%, #c9d0da 62%, #9aa3b1 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    /* Shine sweep: a second copy of the name on top, filled only by a moving light band */
+    .shine {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      font-family: var(--name-font);
+      font-weight: 900;
+      font-size: var(--fs);
+      line-height: 1;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      text-transform: uppercase;
+      color: transparent;
+      background: linear-gradient(
+        105deg,
+        transparent 40%,
+        rgba(255, 255, 255, 0.95) 50%,
+        transparent 60%
+      );
+      background-size: 250% 100%;
+      background-position: 160% 0;
+      -webkit-background-clip: text;
+      background-clip: text;
+      opacity: 0;
+    }
+    .shine span {
+      display: inline-block;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Center dot and light bar (the "K" stem)                             */
+    /* ------------------------------------------------------------------ */
+    .dot,
+    .bar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      margin: -6px 0 0 -6px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow:
+        0 0 10px 2px rgba(255, 255, 255, 0.9),
+        0 0 30px 8px rgba(190, 215, 255, 0.45),
+        0 0 70px 20px rgba(150, 190, 255, 0.18);
+    }
+
+    .bar {
+      border-radius: 999px;
+      background: linear-gradient(180deg, #ffffff, #e8eef8 50%, #ffffff);
+      box-shadow:
+        0 0 12px 2px rgba(255, 255, 255, 0.85),
+        0 0 36px 8px rgba(190, 215, 255, 0.4);
+      transform-origin: 50% 50%;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Progress line + percentage                                          */
+    /* ------------------------------------------------------------------ */
+    .loader {
+      margin-top: clamp(22px, calc(var(--fs) * 0.28), 48px);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 11px;
+      letter-spacing: 0.25em;
+      color: rgba(220, 228, 240, 0.55);
+    }
+    .track {
+      position: relative;
+      width: min(240px, 46vw);
+      height: 1px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+    .fill {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.4), #fff);
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+    }
+    .pct {
+      min-width: 4ch;
+      text-align: right;
+    }
+
+    /* Dust canvas covers the whole viewport */
+    #dust {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10000;
+      pointer-events: none;
+    }
+
+    /* Small hint for the replay key */
+    .hint {
+      position: fixed;
+      right: 16px;
+      bottom: 14px;
+      z-index: 10001;
+      font: 10px/1 'JetBrains Mono', ui-monospace, monospace;
+      letter-spacing: 0.2em;
+      color: rgba(255, 255, 255, 0.25);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Placeholder page — replace with your real site                      */
+    /* ------------------------------------------------------------------ */
+    main.site {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at 50% 40%, #0f1726, var(--bg) 70%);
+    }
+    main.site h1 {
+      font-family: var(--name-font);
+      font-weight: 900;
+      font-size: clamp(2.5rem, 9vw, 6rem);
+      letter-spacing: -0.02em;
+    }
+  </style>
+
+  <!-- GSAP -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+</head>
+<body>
+  <!-- ================================================================ -->
+  <!-- PRELOADER                                                         -->
+  <!-- ================================================================ -->
+  <div id="preloader" aria-hidden="true">
+    <div class="bg"></div>
+    <div class="stage">
+      <div class="dot"></div>
+      <div class="bar"></div>
+      <div class="name-wrap">
+        <h1 class="name"></h1>
+        <div class="shine" aria-hidden="true"></div>
+      </div>
+      <div class="loader">
+        <div class="track"><div class="fill"></div></div>
+        <span class="pct">0%</span>
+      </div>
+    </div>
+  </div>
+  <canvas id="dust"></canvas>
+  <span class="hint">PRESS R TO REPLAY</span>
+
+  <!-- ================================================================ -->
+  <!-- PAGE (placeholder)                                                -->
+  <!-- ================================================================ -->
+  <main class="site">
+    <h1>Portfolio</h1>
+  </main>
+
+  <script>
+    /* ================================================================ */
+    /* CONFIG                                                           */
+    /* ================================================================ */
+    const NAME = 'SIVAKUMAR'; // ← change the name here; the center letter is found automatically
+
+    /* ================================================================ */
+    /* DOM                                                              */
+    /* ================================================================ */
+    const root = document.documentElement;
+    const preloader = document.getElementById('preloader');
+    const bgEl = preloader.querySelector('.bg');
+    const stage = preloader.querySelector('.stage');
+    const nameWrap = preloader.querySelector('.name-wrap');
+    const nameEl = preloader.querySelector('.name');
+    const shineEl = preloader.querySelector('.shine');
+    const dotEl = preloader.querySelector('.dot');
+    const barEl = preloader.querySelector('.bar');
+    const loaderEl = preloader.querySelector('.loader');
+    const fillEl = preloader.querySelector('.fill');
+    const pctEl = preloader.querySelector('.pct');
+    const canvas = document.getElementById('dust');
+    const ctx = canvas.getContext('2d');
+
+    const chars = [...NAME.toUpperCase()];
+    const MID = Math.floor((chars.length - 1) / 2); // center letter index (for "SIVAKUMAR" → 4 → "K")
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Base and "pulse" glow for the whole name
+    const GLOW = 'drop-shadow(0 0 14px rgba(190, 215, 255, 0.35))';
+    const GLOW_STRONG = 'drop-shadow(0 0 30px rgba(215, 232, 255, 0.75))';
+
+    /* ================================================================ */
+    /* STATE                                                            */
+    /* ================================================================ */
+    let pageLoaded = document.readyState === 'complete';
+    let introDone = false;
+    let exiting = false;
+    let tl = null; // main GSAP timeline
+    let rafId = 0; // particle loop
+    let particles = [];
+    let fs = 160; // font size in px
+
+    window.addEventListener('load', () => {
+      pageLoaded = true;
+      maybeExit();
+    });
+
+    /* ================================================================ */
+    /* BUILD                                                            */
+    /* ================================================================ */
+
+    // Pick a font size so the whole name fits (mobile portrait to desktop)
+    function computeFontSize() {
+      const byWidth = (window.innerWidth * 0.88) / (chars.length * 0.74);
+      const byHeight = window.innerHeight * 0.3;
+      fs = Math.max(28, Math.min(byWidth, byHeight, 210));
+      root.style.setProperty('--fs', fs + 'px');
+    }
+
+    // One <span> per letter (with a metallic face) + a matching copy for the shine layer
+    function buildLetters() {
+      nameEl.innerHTML = '';
+      shineEl.innerHTML = '';
+      nameEl.setAttribute('aria-label', NAME);
+      chars.forEach((ch) => {
+        const span = document.createElement('span');
+        span.className = 'letter';
+        span.dataset.char = ch;
+        const face = document.createElement('span');
+        face.className = 'face';
+        face.textContent = ch;
+        span.appendChild(face);
+        nameEl.appendChild(span);
+
+        const s = document.createElement('span');
+        s.textContent = ch;
+        shineEl.appendChild(s);
+      });
+      return [...nameEl.querySelectorAll('.letter')];
+    }
+
+    // Put the dot and the bar on the center letter's stem
+    function placeDotAndBar(center) {
+      const sr = stage.getBoundingClientRect();
+      const cr = center.getBoundingClientRect();
+      const cx = cr.left - sr.left + cr.width / 2;
+      const cy = cr.top - sr.top + cr.height / 2;
+      // stem of a "K"-like letter sits ~19% in from the left of the glyph box
+      const stemX = cr.left - sr.left + cr.width * 0.19;
+
+      gsap.set(dotEl, { x: cx, y: cy });
+      const barW = Math.max(4, fs * 0.15);
+      const barH = fs * 0.73; // cap height
+      gsap.set(barEl, {
+        width: barW,
+        height: barH,
+        x: stemX - barW / 2,
+        y: cy - barH / 2,
+      });
+      return { cx, cy };
+    }
+
+    /* ================================================================ */
+    /* TIMELINE                                                         */
+    /* ================================================================ */
+    function start() {
+      // reset everything
+      introDone = false;
+      exiting = false;
+      cancelAnimationFrame(rafId);
+      particles = [];
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      root.classList.add('is-loading');
+      preloader.style.display = '';
+      gsap.set([preloader, bgEl, nameWrap, loaderEl], { clearProps: 'all' });
+      gsap.set(bgEl, { opacity: 1 });
+
+      computeFontSize();
+      const letters = buildLetters();
+      const center = letters[MID];
+      const { cx, cy } = placeDotAndBar(center);
+
+      const progress = { v: 0 };
+      const renderProgress = () => {
+        const v = Math.round(progress.v);
+        pctEl.textContent = v + '%';
+        fillEl.style.transform = `scaleX(${progress.v / 100})`;
+      };
+      renderProgress();
+
+      gsap.set(nameEl, { filter: GLOW });
+      gsap.set(shineEl, { opacity: 0, backgroundPosition: '160% 0' });
+      gsap.set(letters, { opacity: 0, x: 0, y: 0, rotation: 0, scale: 1, filter: 'blur(0px) brightness(1)' });
+      gsap.set(dotEl, { opacity: 0, scale: 0 });
+      gsap.set(barEl, { opacity: 0, scaleY: 0.04, scaleX: 1, rotation: 0, rotationY: 0 });
+
+      tl = gsap.timeline({
+        onComplete: () => {
+          introDone = true;
+          maybeExit();
+        },
+      });
+
+      // Reduced motion: no flying letters, just a calm fade-in
+      if (reduceMotion) {
+        tl.to(progress, { v: 100, duration: 1.2, ease: 'none', onUpdate: renderProgress }, 0)
+          .to(letters, { opacity: 1, duration: 0.6 }, 0.2)
+          .to({}, { duration: 0.4 });
+        return;
+      }
+
+      // Progress line: 0 → 100 by the time the name is fully formed (2.8s)
+      tl.to(progress, { v: 100, duration: 2.8, ease: 'power1.inOut', onUpdate: renderProgress }, 0);
+
+      // 1) 0.0–0.8s — glowing dot fades in and pulses
+      tl.to(dotEl, { opacity: 1, scale: 1, duration: 0.35, ease: 'power2.out' }, 0.05);
+      tl.to(dotEl, { scale: 1.45, duration: 0.2, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0.38);
+
+      // 2) 0.8–1.6s — dot stretches into a vertical light bar that tilts and spins a little
+      tl.to(dotEl, { opacity: 0, scale: 0.4, duration: 0.25, ease: 'power2.in' }, 0.8);
+      tl.to(barEl, { opacity: 1, duration: 0.15 }, 0.8);
+      tl.to(barEl, { scaleY: 1, duration: 0.8, ease: 'power3.inOut' }, 0.8);
+      tl.to(barEl, { rotation: -16, rotationY: 50, duration: 0.42, ease: 'sine.inOut' }, 0.8);
+      tl.to(barEl, { rotation: 0, rotationY: 0, duration: 0.38, ease: 'back.out(2.2)' }, 1.22);
+
+      // 3a) 1.6s — the bar morphs into the center letter, growing out from its stem
+      tl.to(barEl, { opacity: 0, scaleX: 0.35, duration: 0.35, ease: 'power2.in' }, 1.6);
+      tl.fromTo(
+        center,
+        { opacity: 0, scaleX: 0.12, transformOrigin: '19% 50%', filter: 'blur(6px) brightness(2.2)' },
+        { opacity: 1, scaleX: 1, filter: 'blur(0px) brightness(1)', duration: 0.55, ease: 'expo.out' },
+        1.6
+      );
+
+      // 3b) 1.65–2.8s — the other letters swirl in around the center and land, center-out
+      const R = fs * 1.25; // orbit radius
+      letters.forEach((el, i) => {
+        if (i === MID) return;
+        const rank = Math.abs(i - MID) - 1; // 0 for neighbours (A, U) … 3 for the ends (S, R)
+        const side = i < MID ? -1 : 1;
+
+        // vector from this letter's final spot to the center letter
+        const r = el.getBoundingClientRect();
+        const sr = stage.getBoundingClientRect();
+        const dx = cx - (r.left - sr.left + r.width / 2);
+        const dy = cy - (r.top - sr.top + r.height / 2);
+
+        const a0 = Math.random() * Math.PI * 2; // start angle on the orbit
+        const sweep = side * (Math.PI * (0.9 + Math.random() * 0.5)); // how far it spins around
+        const rot0 = side * (160 + Math.random() * 160);
+        const p = { t: 0 };
+
+        tl.to(
+          p,
+          {
+            t: 1,
+            duration: 0.85,
+            ease: 'back.out(1.5)', // slight overshoot as they land
+            onUpdate: () => {
+              const k = 1 - p.t; // 1 at start → 0 on landing (negative during overshoot)
+              const ang = a0 + p.t * sweep;
+              const kk = Math.max(0, k);
+              gsap.set(el, {
+                x: k * (dx + Math.cos(ang) * R),
+                y: k * (dy + Math.sin(ang) * R * 0.55),
+                rotation: k * rot0,
+                scale: 1 + kk * 1.3,
+                opacity: Math.min(1, p.t * 3),
+                // motion blur + bright glow while moving, sharp when landed
+                filter: `blur(${(kk * 12).toFixed(2)}px) brightness(${(1 + kk * 1.3).toFixed(2)})`,
+              });
+            },
+          },
+          1.65 + rank * 0.1
+        );
+      });
+
+      // 4) 2.8–4.0s — hold: shine sweep left → right + a gentle glow pulse
+      tl.set(shineEl, { opacity: 1 }, 2.85);
+      tl.to(shineEl, { backgroundPosition: '-60% 0', duration: 1.0, ease: 'power2.inOut' }, 2.85);
+      tl.to(nameEl, { filter: GLOW_STRONG, duration: 0.5, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 2.9);
+      tl.to({}, { duration: 0.01 }, 3.99); // make the intro end exactly at 4.0s
+    }
+
+    /* ================================================================ */
+    /* EXIT — runs when BOTH the intro has finished AND the page loaded */
+    /* ================================================================ */
+    function maybeExit() {
+      if (introDone && pageLoaded && !exiting) exit();
+    }
+
+    function exit() {
+      exiting = true;
+
+      // 1) turn the letters into dust particles
+      spawnDust();
+      gsap.set(nameWrap, { opacity: 0 });
+      gsap.to(loaderEl, { opacity: 0, duration: 0.3 });
+      runDust();
+
+      // 2) fade the black screen out, then remove the preloader
+      gsap.to(bgEl, {
+        opacity: 0,
+        duration: 0.9,
+        delay: 0.15,
+        ease: 'power2.inOut',
+        onComplete: () => {
+          preloader.style.display = 'none';
+          root.classList.remove('is-loading');
+          document.dispatchEvent(new CustomEvent('preloader:done')); // hook for your site
+        },
+      });
+    }
+
+    /* ================================================================ */
+    /* DUST PARTICLES                                                    */
+    /* ================================================================ */
+    function sizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(window.innerWidth * dpr);
+      canvas.height = Math.round(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // Draw the name off-screen at the exact on-screen spot, then sample its pixels
+    function spawnDust() {
+      sizeCanvas();
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const off = document.createElement('canvas');
+      off.width = W;
+      off.height = H;
+      const o = off.getContext('2d');
+      o.fillStyle = '#fff';
+      o.textAlign = 'center';
+      o.textBaseline = 'middle';
+      o.font = `900 ${fs}px Inter, Montserrat, sans-serif`;
+
+      nameEl.querySelectorAll('.face').forEach((face) => {
+        const r = face.getBoundingClientRect();
+        o.fillText(face.textContent, r.left + r.width / 2, r.top + r.height / 2);
+      });
+
+      const data = o.getImageData(0, 0, W, H).data;
+      // sample density scales with letter size, capped at ~5000 particles
+      let step = Math.max(2, Math.round(fs / 48));
+      const cx = W / 2;
+      const cy = H / 2;
+      particles = [];
+      for (let y = 0; y < H; y += step) {
+        for (let x = 0; x < W; x += step) {
+          if (data[(y * W + x) * 4 + 3] > 128) {
+            const ox = (x - cx) / W;
+            particles.push({
+              x,
+              y,
+              vx: (Math.random() - 0.5) * 40 + ox * 60, // px/s, drifts outward a little
+              vy: -(Math.random() * 50 + 15), // floats up
+              life: 0,
+              max: 0.7 + Math.random() * 0.8, // seconds
+              size: Math.random() * 1.6 + 0.6,
+              wobble: Math.random() * Math.PI * 2,
+            });
+          }
+        }
+      }
+      if (particles.length > 5000) {
+        particles = particles.filter(() => Math.random() < 5000 / particles.length);
+      }
+    }
+
+    function runDust() {
+      let last = performance.now();
+      const tick = (now) => {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        let alive = 0;
+        for (const p of particles) {
+          p.life += dt;
+          if (p.life >= p.max) continue;
+          alive++;
+          p.wobble += dt * 3;
+          p.x += (p.vx + Math.sin(p.wobble) * 12) * dt;
+          p.y += p.vy * dt;
+          p.vy -= 10 * dt; // gentle lift
+          const a = 1 - p.life / p.max;
+          ctx.globalAlpha = a * a;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(p.x, p.y, p.size, p.size);
+        }
+        ctx.globalAlpha = 1;
+        if (alive > 0) rafId = requestAnimationFrame(tick);
+        else ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    /* ================================================================ */
+    /* REPLAY (press R) — for testing                                    */
+    /* ================================================================ */
+    window.addEventListener('keydown', (e) => {
+      if (e.key.toLowerCase() !== 'r' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (tl) tl.kill();
+      gsap.killTweensOf([bgEl, loaderEl, nameEl, shineEl, dotEl, barEl]);
+      start();
+    });
+
+    /* ================================================================ */
+    /* GO — wait for the font so letter positions are measured correctly */
+    /* ================================================================ */
+    root.classList.add('is-loading');
+    const fontReady = Promise.race([
+      document.fonts.load(`900 100px Inter`).then(() => document.fonts.ready),
+      new Promise((r) => setTimeout(r, 1500)), // don't wait forever on a slow network
+    ]);
+    fontReady.then(start);
+  </script>
+</body>
+</html>
